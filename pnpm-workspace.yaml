@@ -13,7 +13,7 @@ overrides:
   serialize-javascript: 7.0.5
   source-map-js: 1.2.2
   tinypool: 2.1.2
-  ws: 8.21.0
+  ws: 8.23.0
 
 # Dependency lifecycle scripts never run: the Nix build installs offline with
 # --ignore-scripts, so local installs stay identical. esbuild's postinstall only
