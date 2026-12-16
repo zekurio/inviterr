@@ -60,10 +60,38 @@ export async function importSeerrUserFromJellyfin(
   return result[0] ?? null
 }
 
+export function normalizeJellyfinId(id: string): string {
+  return /^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(
+    id,
+  )
+    ? id.replaceAll("-", "").toLowerCase()
+    : id
+}
+
 export async function findSeerrUserByJellyfinId(
   jellyfinUserId: string,
   query: string,
 ): Promise<SeerrUser | null> {
+  const id = normalizeJellyfinId(jellyfinUserId)
+  const matches = (user: SeerrUser) =>
+    !!user.jellyfinUserId && normalizeJellyfinId(user.jellyfinUserId) === id
+
+  // Seerr's text search covers names and email, but not Jellyfin IDs.
+  const byId = query === jellyfinUserId && /^[a-f0-9]{32}$/.test(id)
+  if (byId) {
+    try {
+      const user = await seerrRequestDecoded(
+        `/user/jellyfin/${id}`,
+        SeerrUserSchema,
+      )
+      return matches(user) ? user : null
+    } catch (error) {
+      // Early Seerr 3 releases have no direct lookup route.
+      if (!(error instanceof SeerrApiError && error.statusCode === 404))
+        throw error
+    }
+  }
+
   const take = 50
   let skip = 0
   const maxPages = 200
@@ -76,22 +104,18 @@ export async function findSeerrUserByJellyfinId(
         query: {
           take,
           skip,
-          q: query,
+          q: byId ? undefined : query,
         },
       },
     )
 
     if (Array.isArray(response)) {
-      return (
-        response.find((user) => user.jellyfinUserId === jellyfinUserId) ?? null
-      )
+      return response.find(matches) ?? null
     }
 
     const result = normalizeUserSearchResponse(response)
 
-    const match = result.results.find(
-      (user) => user.jellyfinUserId === jellyfinUserId,
-    )
+    const match = result.results.find(matches)
     if (match) {
       return match
     }
@@ -339,11 +363,11 @@ function cacheSeerrUser(
 }
 
 function jellyfinUserCacheKey(jellyfinUserId: string): string {
-  return `jellyfin-user:${jellyfinUserId}`
+  return `jellyfin-user:${normalizeJellyfinId(jellyfinUserId)}`
 }
 
 function jellyfinQueryCacheKey(jellyfinUserId: string, query: string): string {
-  return `jellyfin-user:${jellyfinUserId}:query:${query}`
+  return `jellyfin-user:${normalizeJellyfinId(jellyfinUserId)}:query:${query}`
 }
 
 function emailCacheKey(email: string): string {

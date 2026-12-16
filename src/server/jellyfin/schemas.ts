@@ -23,7 +23,6 @@ export const JellyfinUserSchema = Type.Object({
   Name: Type.Optional(nullable(Type.String())),
   Policy: Type.Optional(JellyfinUserPolicySchema),
   LastActivityDate: Type.Optional(nullable(Type.String())),
-  HasPassword: Type.Optional(Type.Boolean()),
 })
 
 export type JellyfinUserRaw = StaticDecode<typeof JellyfinUserSchema>

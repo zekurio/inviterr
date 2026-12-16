@@ -297,7 +297,6 @@ describe("audit log", () => {
       isAdmin: false,
       isDisabled: false,
       lastActivityDate: null,
-      hasPassword: true,
       avatarUrl: "",
     }
     vi.mocked(setup.jellyfin.getAllUsers)

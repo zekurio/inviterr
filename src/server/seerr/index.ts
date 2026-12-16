@@ -14,6 +14,7 @@ export {
   findSeerrUserByJellyfinId,
   getAllSeerrUsers,
   importSeerrUserFromJellyfin,
+  normalizeJellyfinId,
   resolveSeerrUser,
   setSeerrUserPermissions,
   setSeerrUserQuotas,

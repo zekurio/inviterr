@@ -16,8 +16,8 @@ substantial AI-agent involvement. Expect sharp edges.
 
 ### Requirements
 
-- Jellyfin `10.11.x` plus an administrator API key
-- Optional: Seerr `3.x.x`, and an SMTP server for verification and reset email
+- Jellyfin `10.11.x` or `12.x` plus an administrator API key
+- Optional: Seerr `3.x`, and an SMTP server for verification and reset email
 - Node.js 24 and pnpm 10 for a bare-metal install
 
 Always deploy a tagged release (`vX.Y.Z`), never a moving branch.

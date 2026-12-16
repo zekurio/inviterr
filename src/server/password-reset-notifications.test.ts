@@ -54,7 +54,6 @@ const jellyfinUser = {
   isAdmin: false,
   isDisabled: false,
   lastActivityDate: null,
-  hasPassword: true,
   avatarUrl: "http://jellyfin:8096/avatar",
 }
 

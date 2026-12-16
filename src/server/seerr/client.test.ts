@@ -90,4 +90,53 @@ describe("Seerr user lookup", () => {
     })
     expect(fetch).toHaveBeenCalledOnce()
   })
+
+  it("finds a renamed account by Jellyfin GUID on newer Seerr", async () => {
+    await configureClient()
+    const { resolveSeerrUser } = await import("@/server/seerr/users")
+    const id = "0123456789abcdef0123456789abcdef"
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(Response.json({ results: [] }))
+      .mockResolvedValueOnce(Response.json({ id: 7, jellyfinUserId: id }))
+    vi.stubGlobal("fetch", fetch)
+
+    expect(
+      await resolveSeerrUser({
+        jellyfinUserId: "01234567-89AB-CDEF-0123-456789ABCDEF",
+        userName: "Renamed",
+        attemptImport: false,
+      }),
+    ).toMatchObject({ id: 7 })
+    expect(fetch).toHaveBeenLastCalledWith(
+      `http://seerr.test/api/v1/user/jellyfin/${id}`,
+      expect.any(Object),
+    )
+  })
+
+  it("matches GUIDs in the user list when older Seerr lacks direct lookup", async () => {
+    await configureClient()
+    const { resolveSeerrUser } = await import("@/server/seerr/users")
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json([
+          { id: 1, jellyfinUserId: null },
+          { id: 2, jellyfinUserId: "01234567-89AB-CDEF-0123-456789ABCDEF" },
+        ]),
+      )
+    vi.stubGlobal("fetch", fetch)
+
+    expect(
+      await resolveSeerrUser({
+        jellyfinUserId: "0123456789abcdef0123456789abcdef",
+        attemptImport: false,
+      }),
+    ).toMatchObject({ id: 2 })
+    expect(fetch).toHaveBeenLastCalledWith(
+      "http://seerr.test/api/v1/user?take=50&skip=0",
+      expect.any(Object),
+    )
+  })
 })

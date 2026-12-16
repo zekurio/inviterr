@@ -35,7 +35,6 @@ function jellyfinAccount(id: string, name: string, isAdmin = false) {
     isAdmin,
     isDisabled: false,
     lastActivityDate: null,
-    hasPassword: true,
     avatarUrl: "",
   }
 }

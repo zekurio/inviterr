@@ -242,7 +242,6 @@ export interface JellyfinUserListItem {
   isAdmin: boolean
   isDisabled: boolean
   lastActivityDate: string | null
-  hasPassword: boolean
   avatarUrl: string
 }
 
@@ -261,7 +260,6 @@ export async function getAllUsers(): Promise<JellyfinUserListItem[]> {
     isAdmin: user.Policy?.IsAdministrator ?? false,
     isDisabled: user.Policy?.IsDisabled ?? false,
     lastActivityDate: user.LastActivityDate ?? null,
-    hasPassword: user.HasPassword ?? false,
     avatarUrl: getUserAvatarUrl(user.Id ?? ""),
   }))
 }
