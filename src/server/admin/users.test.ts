@@ -85,7 +85,6 @@ const managedJellyfinUser = {
   isAdmin: false,
   isDisabled: false,
   lastActivityDate: null,
-  hasPassword: true,
   avatarUrl: "",
 }
 
@@ -158,7 +157,6 @@ describe("bulkManageUsersService", () => {
         isAdmin: true,
         isDisabled: false,
         lastActivityDate: null,
-        hasPassword: true,
         avatarUrl: "",
       },
       {
@@ -167,7 +165,6 @@ describe("bulkManageUsersService", () => {
         isAdmin: true,
         isDisabled: false,
         lastActivityDate: null,
-        hasPassword: true,
         avatarUrl: "",
       },
       {
@@ -176,7 +173,6 @@ describe("bulkManageUsersService", () => {
         isAdmin: false,
         isDisabled: true,
         lastActivityDate: null,
-        hasPassword: true,
         avatarUrl: "",
       },
     ])

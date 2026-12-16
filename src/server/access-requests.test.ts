@@ -288,7 +288,6 @@ describe("access request submission", () => {
         ...user,
         name: user.id,
         lastActivityDate: null,
-        hasPassword: true,
         avatarUrl: `https://jellyfin.test/Users/${user.id}/Images/Primary`,
       })),
     )

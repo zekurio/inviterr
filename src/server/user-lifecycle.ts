@@ -28,6 +28,7 @@ import { createChildLogger } from "@/server/logger"
 import {
   deleteSeerrUser,
   getAllSeerrUsers,
+  normalizeJellyfinId,
   resolveSeerrUser,
 } from "@/server/seerr"
 import { enforceExpiredUserAccess } from "@/server/user-access"
@@ -75,15 +76,15 @@ export function backfillSeerrSyncedAt(): void {
     )
 
     const seerrUsers = await getAllSeerrUsers()
-    const seerrByJellyfinId = new Map(
-      seerrUsers
-        .filter((u) => u.jellyfinUserId)
-        .map((u) => [u.jellyfinUserId, u]),
+    const seerrJellyfinIds = new Set(
+      seerrUsers.flatMap((user) =>
+        user.jellyfinUserId ? [normalizeJellyfinId(user.jellyfinUserId)] : [],
+      ),
     )
 
     const syncedUserIds: string[] = []
     for (const { userId } of unsyncedUsers) {
-      if (seerrByJellyfinId.has(userId)) {
+      if (seerrJellyfinIds.has(normalizeJellyfinId(userId))) {
         syncedUserIds.push(userId)
       }
     }

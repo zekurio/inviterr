@@ -82,4 +82,24 @@ describe("Jellyfin authentication", () => {
     })
     await expect(result).rejects.not.toThrow("secret-token")
   })
+
+  it("lists users with MediaBrowser authorization and accepts legacy and current password metadata", async () => {
+    const client = await configureClient()
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      Response.json([
+        { Id: "old", Name: "Legacy", HasPassword: true },
+        { Id: "new", Name: "Current" },
+      ]),
+    )
+    vi.stubGlobal("fetch", fetch)
+
+    expect(await client.getAllUsers()).toMatchObject([
+      { id: "old", name: "Legacy" },
+      { id: "new", name: "Current" },
+    ])
+    const headers = new Headers(fetch.mock.calls[0]?.[1]?.headers)
+    expect(headers.get("Authorization")).toMatch(
+      /^MediaBrowser .*Token="jellyfin-key"/,
+    )
+  })
 })
