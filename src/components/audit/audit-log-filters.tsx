@@ -12,7 +12,7 @@ import {
 } from "@/components/audit/audit-labels"
 import { DashboardTabSearch } from "@/components/dashboard/dashboard-tab-search"
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
+import { LazyCalendar, preloadCalendar } from "@/components/ui/lazy-calendar"
 import {
   Popover,
   PopoverContent,
@@ -35,7 +35,7 @@ import {
   type AuditActorType,
   type AuditTargetType,
 } from "@/lib/audit"
-import { getDateFnsLocale, useLocale, useTranslations } from "@/lib/i18n"
+import { useLocale, useTranslations } from "@/lib/i18n"
 import { formatDate } from "@/lib/utils"
 
 // Radix Select cannot represent an empty value, so "all" stands for no filter.
@@ -237,6 +237,8 @@ function AuditDateRangeFilter({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
+          onPointerEnter={preloadCalendar}
+          onFocus={preloadCalendar}
           className="col-span-2 w-full justify-start font-normal sm:w-auto"
         >
           <CalendarIcon className="h-4 w-4" />
@@ -248,12 +250,11 @@ function AuditDateRangeFilter({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
+        <LazyCalendar
           mode="range"
           selected={selected}
           onSelect={handleSelect}
           disabled={{ after: new Date() }}
-          locale={getDateFnsLocale(locale)}
         />
         {from && (
           <div className="border-t p-2">

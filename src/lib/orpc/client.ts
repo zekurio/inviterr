@@ -1,7 +1,7 @@
-import { createORPCClient } from "@orpc/client"
+import { createORPCClient, ORPCError } from "@orpc/client"
 import { RPCLink } from "@orpc/client/fetch"
 import { SimpleCsrfProtectionLinkPlugin } from "@orpc/client/plugins"
-import { createRouterClient, ORPCError, type RouterClient } from "@orpc/server"
+import type { RouterClient } from "@orpc/server"
 import { createTanstackQueryUtils } from "@orpc/tanstack-query"
 import { createIsomorphicFn } from "@tanstack/react-start"
 
@@ -67,11 +67,15 @@ export function getBrowserORPCUtils() {
 const getEnvironmentORPCClient = createIsomorphicFn()
   .client(() => getBrowserORPCClient())
   .server(async () => {
-    const [{ createORPCContextFromCurrentRequest }, { orpcRouter }] =
-      await Promise.all([
-        import("@/server/orpc/context"),
-        import("@/server/orpc/router"),
-      ])
+    const [
+      { createRouterClient },
+      { createORPCContextFromCurrentRequest },
+      { orpcRouter },
+    ] = await Promise.all([
+      import("@orpc/server"),
+      import("@/server/orpc/context"),
+      import("@/server/orpc/router"),
+    ])
 
     return createRouterClient(orpcRouter, {
       context: createORPCContextFromCurrentRequest(),

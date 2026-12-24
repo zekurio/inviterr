@@ -4,7 +4,6 @@ import "@tanstack/react-start/server-only"
 import {
   chmodSync,
   closeSync,
-  existsSync,
   fsyncSync,
   mkdirSync,
   openSync,
@@ -380,12 +379,10 @@ class ConfigManager {
   }
 
   private getConfigMtimeMs(): number | null {
-    if (!existsSync(this.configPath)) {
-      return null
-    }
-
     try {
-      return statSync(this.configPath).mtimeMs
+      return (
+        statSync(this.configPath, { throwIfNoEntry: false })?.mtimeMs ?? null
+      )
     } catch {
       return null
     }

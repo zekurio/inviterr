@@ -34,28 +34,45 @@ export async function recordAuditEvent(
   actor: AuditActor,
   event: AuditEventInput,
 ): Promise<void> {
+  await recordAuditEvents(actor, [event])
+}
+
+export async function recordAuditEvents(
+  actor: AuditActor,
+  events: AuditEventInput[],
+): Promise<void> {
+  if (events.length === 0) {
+    return
+  }
+
   try {
     await ensureMigrated()
-    await db.insert(audit_events).values({
-      id: crypto.randomUUID(),
-      created_at: new Date(),
-      actor_type: actor.type,
-      actor_id: actor.type === "system" ? null : actor.id,
-      actor_name: actor.type === "system" ? null : actor.name,
-      action: event.action,
-      target_type: getAuditActionTargetType(event.action),
-      target_id: event.target.id,
-      target_label: event.target.label ?? null,
-      batch_id: event.batchId ?? null,
-      details:
-        event.details && Object.keys(event.details).length > 0
-          ? event.details
-          : null,
-    })
+    await db.insert(audit_events).values(
+      events.map((event) => ({
+        id: crypto.randomUUID(),
+        created_at: new Date(),
+        actor_type: actor.type,
+        actor_id: actor.type === "system" ? null : actor.id,
+        actor_name: actor.type === "system" ? null : actor.name,
+        action: event.action,
+        target_type: getAuditActionTargetType(event.action),
+        target_id: event.target.id,
+        target_label: event.target.label ?? null,
+        batch_id: event.batchId ?? null,
+        details:
+          event.details && Object.keys(event.details).length > 0
+            ? event.details
+            : null,
+      })),
+    )
   } catch (err) {
     log.error(
-      { err, action: event.action, targetId: event.target.id },
-      "Failed to record audit event",
+      {
+        err,
+        action: events[0]?.action,
+        targetIds: events.map((event) => event.target.id),
+      },
+      "Failed to record audit events",
     )
   }
 }

@@ -5,6 +5,7 @@ import {
   type TObject,
 } from "typebox"
 
+import { ACCESS_REQUEST_TEXT_MAX_LENGTH } from "@/lib/access-requests"
 import { SUPPORTED_LOCALES } from "@/lib/i18n"
 import {
   INVITE_CODE_MAX_LENGTH,
@@ -1019,8 +1020,6 @@ export const forgotPasswordFormSchema = Type.Object({
 export type ForgotPasswordFormValues = StaticDecode<
   typeof forgotPasswordFormSchema
 >
-
-export const ACCESS_REQUEST_TEXT_MAX_LENGTH = 500
 
 /**
  * Access request form schema - used by the public request-access page and its

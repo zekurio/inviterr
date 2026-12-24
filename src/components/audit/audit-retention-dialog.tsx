@@ -19,8 +19,6 @@ import { getApiErrorMessage } from "@/lib/api/error-message"
 import { AUDIT_RETENTION_MAX_DAYS } from "@/lib/audit"
 import { useTranslations } from "@/lib/i18n"
 import { getBrowserORPCClient, runApiEffect } from "@/lib/orpc/client"
-import { safeParse } from "@/lib/validation"
-import { updateAuditRetentionSchema } from "@/server/api/schemas/admin-schemas"
 
 type AuditRetentionDialogProps = {
   retentionDays: number
@@ -51,17 +49,21 @@ export function AuditRetentionDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     // Number("") is 0, which would silently mean "keep forever".
-    const parsed = safeParse(updateAuditRetentionSchema, {
-      retentionDays: value.trim() === "" ? Number.NaN : Number(value),
-    })
-    if (!parsed.success) {
+    const nextDays = value.trim() === "" ? Number.NaN : Number(value)
+    if (
+      !Number.isInteger(nextDays) ||
+      nextDays < 0 ||
+      nextDays > AUDIT_RETENTION_MAX_DAYS
+    ) {
       setIsInvalid(true)
       return
     }
 
     setIsSaving(true)
     const result = await runApiEffect(
-      getBrowserORPCClient().admin.audit.updateRetention(parsed.data),
+      getBrowserORPCClient().admin.audit.updateRetention({
+        retentionDays: nextDays,
+      }),
     )
     setIsSaving(false)
     if (!result.data) {

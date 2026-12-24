@@ -1,14 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { AuditLogTable } from "@/components/audit/audit-log-table"
 import { DashboardPageShell } from "@/components/dashboard/dashboard-page-shell"
 import type { AuditEventFiltersDto } from "@/lib/api/contracts/admin"
 import { getDashboardPageDataFn } from "@/lib/dashboard-page-fns"
-import { parse } from "@/lib/validation"
-import { auditEventFiltersSchema } from "@/server/api/schemas/admin-schemas"
 
 export const Route = createFileRoute("/dashboard/audit")({
-  validateSearch: (search): AuditEventFiltersDto =>
-    parse(auditEventFiltersSchema, search),
+  // The server validates the search params. Parsing them here as well would put
+  // the schema library in the bundle that every page loads.
+  validateSearch: (search): AuditEventFiltersDto => search,
   // Search params hold the filters, so filtering re-runs the loader; further
   // pages are appended client-side as the admin scrolls.
   loaderDeps: ({ search }) => search,
@@ -23,5 +23,15 @@ export const Route = createFileRoute("/dashboard/audit")({
 })
 
 function DashboardAuditPage() {
-  return <DashboardPageShell {...Route.useLoaderData()} />
+  const data = Route.useLoaderData()
+
+  return (
+    <DashboardPageShell {...data}>
+      <AuditLogTable
+        initialPage={data.auditData.page}
+        initialFilters={data.auditData.filters}
+        initialError={data.auditData.error}
+      />
+    </DashboardPageShell>
+  )
 }

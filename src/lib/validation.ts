@@ -399,6 +399,33 @@ interface NativeFailure {
   blocking: boolean
 }
 
+const decodingSchemas = new WeakMap<TSchema, boolean>()
+
+/** Whether decode() can do anything for a value that already passed Check. */
+function needsDecoding(schema: TSchema): boolean {
+  const cached = decodingSchemas.get(schema)
+  if (cached !== undefined) return cached
+
+  const options = schema as ValidationSchema
+  const children = [
+    ...Object.values(options.properties ?? {}),
+    ...Object.values(options.patternProperties ?? {}),
+    ...(typeof options.additionalProperties === "object"
+      ? [options.additionalProperties]
+      : []),
+    ...(Type.IsArray(schema) ? [schema.items] : []),
+    ...(Type.IsTuple(schema) ? schema.items : []),
+    ...(Type.IsUnion(schema) ? schema.anyOf : []),
+    ...(Type.IsIntersect(schema) ? schema.allOf : []),
+  ]
+  const needed =
+    Type.IsCodec(schema) ||
+    options[refinementKey] !== undefined ||
+    children.some(needsDecoding)
+  decodingSchemas.set(schema, needed)
+  return needed
+}
+
 function decodeChildren(
   schema: TSchema,
   value: unknown,
@@ -534,7 +561,10 @@ export function safeParse<T extends TSchema>(
   // Value.Decode implicitly coerces and cleans. Walk codecs separately so
   // strict inputs stay strict and nested codec failures retain field paths.
   try {
-    const decoded = decode(schema, prepared, [], issues, failures)
+    const decoded =
+      issues.length === 0 && !needsDecoding(schema)
+        ? prepared
+        : decode(schema, prepared, [], issues, failures)
     return issues.length
       ? { success: false, error: new ValidationError(issues) }
       : { success: true, data: decoded as StaticDecode<T> }

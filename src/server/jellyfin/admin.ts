@@ -232,8 +232,11 @@ export async function updateUserName(
   })
 }
 
-export function getUserAvatarUrl(userId: string): string {
-  return `${JELLYFIN_EXTERNAL_URL()}/Users/${userId}/Images/Primary?fillWidth=512&fillHeight=512&quality=90`
+export function getUserAvatarUrl(
+  userId: string,
+  externalUrl = JELLYFIN_EXTERNAL_URL(),
+): string {
+  return `${externalUrl}/Users/${userId}/Images/Primary?fillWidth=512&fillHeight=512&quality=90`
 }
 
 export interface JellyfinUserListItem {
@@ -254,13 +257,15 @@ export async function getAllUsers(): Promise<JellyfinUserListItem[]> {
     "/Users",
     Type.Array(JellyfinUserSchema),
   )
+  // Every config read checks the file for changes, so read it once per list.
+  const externalUrl = JELLYFIN_EXTERNAL_URL()
   return (data ?? []).map((user: JellyfinUserRaw) => ({
     id: user.Id ?? "",
     name: user.Name ?? "Unknown",
     isAdmin: user.Policy?.IsAdministrator ?? false,
     isDisabled: user.Policy?.IsDisabled ?? false,
     lastActivityDate: user.LastActivityDate ?? null,
-    avatarUrl: getUserAvatarUrl(user.Id ?? ""),
+    avatarUrl: getUserAvatarUrl(user.Id ?? "", externalUrl),
   }))
 }
 

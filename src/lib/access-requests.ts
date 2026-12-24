@@ -1,0 +1,1 @@
+export const ACCESS_REQUEST_TEXT_MAX_LENGTH = 500

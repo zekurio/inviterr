@@ -1,3 +1,5 @@
+import type { ReactNode } from "react"
+
 import { DashboardTabsView } from "@/components/dashboard/dashboard-tabs-view"
 import { AppHeader } from "@/components/layout/app-header"
 import type { DashboardPageData } from "@/lib/dashboard-page-fns"
@@ -9,13 +11,18 @@ export function DashboardPageShell({
   appTitle,
   pendingAccessRequestCount,
   session,
-  settingsData,
-  invitesData,
-  profilesData,
-  usersData,
-  accessRequestsData,
-  auditData,
-}: DashboardPageData) {
+  children,
+}: Pick<
+  DashboardPageData,
+  | "activeTab"
+  | "activeSettingsTab"
+  | "appTitle"
+  | "pendingAccessRequestCount"
+  | "session"
+> & {
+  /** The active tab. Each route passes its own, so only that tab's code loads. */
+  children: ReactNode
+}) {
   return (
     <div className="flex min-h-screen flex-col">
       <AppHeader
@@ -33,13 +40,9 @@ export function DashboardPageShell({
             activeTab={activeTab}
             activeSettingsTab={activeSettingsTab}
             pendingAccessRequestCount={pendingAccessRequestCount}
-            settingsData={settingsData}
-            invitesData={invitesData}
-            profilesData={profilesData}
-            usersData={usersData}
-            accessRequestsData={accessRequestsData}
-            auditData={auditData}
-          />
+          >
+            {children}
+          </DashboardTabsView>
         </div>
       </main>
     </div>

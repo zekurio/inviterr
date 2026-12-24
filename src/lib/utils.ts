@@ -16,6 +16,40 @@ function toDate(value: Date | string): Date | null {
   return dateObj
 }
 
+// Building an Intl formatter loads locale data and costs far more than using
+// one, and tables format every row. Keys stay few: two locales times the option
+// sets written in this codebase.
+const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
+const relativeTimeFormats = new Map<string, Intl.RelativeTimeFormat>()
+
+function getDateTimeFormat(
+  locale: string | undefined,
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const resolvedLocale = parseLocale(locale)
+  const key = `${resolvedLocale}:${JSON.stringify(options)}`
+  const cached = dateTimeFormats.get(key)
+  if (cached) return cached
+
+  const format = new Intl.DateTimeFormat(resolvedLocale, options)
+  dateTimeFormats.set(key, format)
+  return format
+}
+
+function getRelativeTimeFormat(
+  locale: string | undefined,
+): Intl.RelativeTimeFormat {
+  const resolvedLocale = parseLocale(locale)
+  const cached = relativeTimeFormats.get(resolvedLocale)
+  if (cached) return cached
+
+  const format = new Intl.RelativeTimeFormat(resolvedLocale, {
+    numeric: "auto",
+  })
+  relativeTimeFormats.set(resolvedLocale, format)
+  return format
+}
+
 export function formatRelativeTime(
   dateString: string | null,
   locale?: string,
@@ -24,9 +58,7 @@ export function formatRelativeTime(
   const date = toDate(dateString)
   if (!date) return dateString
 
-  const rtf = new Intl.RelativeTimeFormat(parseLocale(locale), {
-    numeric: "auto",
-  })
+  const rtf = getRelativeTimeFormat(locale)
   const now = Date.now()
   const diffSeconds = Math.round((date.getTime() - now) / 1000)
   const absSeconds = Math.abs(diffSeconds)
@@ -73,7 +105,7 @@ export function formatDate(
     return typeof date === "string" ? date : ""
   }
 
-  return new Intl.DateTimeFormat(parseLocale(locale), options).format(dateObj)
+  return getDateTimeFormat(locale, options).format(dateObj)
 }
 
 export function formatDateTime(
@@ -89,7 +121,7 @@ export function formatDateTime(
     return typeof date === "string" ? date : ""
   }
 
-  return new Intl.DateTimeFormat(parseLocale(locale), options).format(dateObj)
+  return getDateTimeFormat(locale, options).format(dateObj)
 }
 
 export function formatTime(
@@ -105,7 +137,7 @@ export function formatTime(
     return typeof date === "string" ? date : ""
   }
 
-  return new Intl.DateTimeFormat(parseLocale(locale), options).format(dateObj)
+  return getDateTimeFormat(locale, options).format(dateObj)
 }
 
 export function formatMemberSince(
