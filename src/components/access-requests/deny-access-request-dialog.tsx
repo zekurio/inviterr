@@ -19,9 +19,9 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
+import { ACCESS_REQUEST_TEXT_MAX_LENGTH } from "@/lib/access-requests"
 import type { AccessRequestDto } from "@/lib/api/contracts/admin"
 import { useTranslations } from "@/lib/i18n"
-import { ACCESS_REQUEST_TEXT_MAX_LENGTH } from "@/lib/schemas"
 
 interface DenyAccessRequestDialogProps {
   open: boolean

@@ -4,7 +4,11 @@ import { SYSTEM_AUDIT_ACTOR } from "@/lib/audit"
 import { resolveLocale } from "@/lib/i18n"
 import { configManager } from "@/lib/server/config.server"
 import { pruneExpiredAccessRequests } from "@/server/access-requests"
-import { kickOffAuditPruning, recordAuditEvent } from "@/server/audit"
+import {
+  kickOffAuditPruning,
+  recordAuditEvent,
+  recordAuditEvents,
+} from "@/server/audit"
 import { db, ensureMigrated } from "@/server/db"
 import {
   emailVerificationTokens,
@@ -31,6 +35,7 @@ import {
   normalizeJellyfinId,
   resolveSeerrUser,
 } from "@/server/seerr"
+import { revokeAllUserSessions } from "@/server/session"
 import { enforceExpiredUserAccess } from "@/server/user-access"
 import { isUserExpired } from "@/server/user-expiry"
 
@@ -39,6 +44,7 @@ const log = createChildLogger({ module: "users" })
 const USER_EXPIRY_WARNING_WINDOW_MS = 72 * 60 * 60 * 1000
 const USER_EXPIRY_MAINTENANCE_INTERVAL_MS = 15 * 60 * 1000
 const MAX_CONCURRENT_EXPIRY_EMAILS = 5
+const USER_IMPORT_CHUNK_SIZE = 500
 
 let seerrBackfillPromise: Promise<void> | null = null
 let expiredUserSweepPromise: Promise<void> | null = null
@@ -252,13 +258,26 @@ export async function runUserStartupMaintenance(): Promise<void> {
         "Seeding DB records for unseen Jellyfin users",
       )
       const batchId = crypto.randomUUID()
-      for (const user of unseededUsers) {
-        await ensureUserRecord(user.id)
-        await recordAuditEvent(SYSTEM_AUDIT_ACTOR, {
-          action: "user.imported",
-          target: { id: user.id, label: user.name },
-          batchId,
-        })
+      // One statement per chunk: a first boot against a large server would
+      // otherwise sync to disk twice per user and block requests meanwhile.
+      for (
+        let start = 0;
+        start < unseededUsers.length;
+        start += USER_IMPORT_CHUNK_SIZE
+      ) {
+        const chunk = unseededUsers.slice(start, start + USER_IMPORT_CHUNK_SIZE)
+        await db
+          .insert(users)
+          .values(chunk.map((user) => ({ userId: user.id })))
+          .onConflictDoNothing()
+        await recordAuditEvents(
+          SYSTEM_AUDIT_ACTOR,
+          chunk.map((user) => ({
+            action: "user.imported",
+            target: { id: user.id, label: user.name },
+            batchId,
+          })),
+        )
       }
     }
 
@@ -353,16 +372,15 @@ export async function syncUsersWithJellyfin(
     db.select().from(users),
     getAllUsers(),
   ])
+  const jellyfinUsersById = new Map(
+    jellyfinUsers.map((user) => [user.id, user]),
+  )
   const adminUserIdsWithProfiles = dbUsers
-    .filter((dbUser) => {
-      if (dbUser.profileId === null) {
-        return false
-      }
-      return jellyfinUsers.some(
-        (jellyfinUser) =>
-          jellyfinUser.id === dbUser.userId && jellyfinUser.isAdmin,
-      )
-    })
+    .filter(
+      (dbUser) =>
+        dbUser.profileId !== null &&
+        jellyfinUsersById.get(dbUser.userId)?.isAdmin,
+    )
     .map((dbUser) => dbUser.userId)
 
   if (adminUserIdsWithProfiles.length > 0) {
@@ -372,9 +390,6 @@ export async function syncUsersWithJellyfin(
       .where(inArray(users.userId, adminUserIdsWithProfiles))
   }
 
-  const jellyfinUsersById = new Map(
-    jellyfinUsers.map((user) => [user.id, user]),
-  )
   const matchedUsers: SyncedAppUser[] = []
   const orphanedUsers: User[] = []
 
@@ -454,17 +469,33 @@ async function enforceExpiredMatchedUsers(
   matchedUsers: SyncedAppUser[],
   now = new Date(),
 ): Promise<void> {
+  const expiredUsers = matchedUsers.filter(
+    (user) =>
+      user.jellyfinUser !== null &&
+      isUserExpired(user, user.jellyfinUser.isAdmin, now),
+  )
+  const disabledUserIds = expiredUsers
+    .filter((user) => user.jellyfinUser?.isDisabled)
+    .map((user) => user.userId)
+
+  // Users stay expired and disabled for good, and this runs on every user list,
+  // so they share one statement. Only fresh expiries need the per-user steps.
+  if (disabledUserIds.length > 0) {
+    await revokeAllUserSessions(...disabledUserIds).catch((err: unknown) => {
+      log.error(
+        { err, userIds: disabledUserIds },
+        "Failed to revoke sessions of expired users",
+      )
+    })
+  }
+
   await Promise.all(
-    matchedUsers.map(async (matchedUser) => {
+    expiredUsers.map(async (matchedUser) => {
       const jellyfinUser = matchedUser.jellyfinUser
-      if (
-        jellyfinUser === null ||
-        !isUserExpired(matchedUser, jellyfinUser.isAdmin, now)
-      ) {
+      if (jellyfinUser === null || jellyfinUser.isDisabled) {
         return
       }
 
-      const wasDisabled = jellyfinUser.isDisabled
       try {
         await enforceExpiredUserAccess(
           {
@@ -485,9 +516,7 @@ async function enforceExpiredMatchedUsers(
         return
       }
 
-      if (!wasDisabled) {
-        await notifyDisabledTransition(matchedUser, jellyfinUser.name)
-      }
+      await notifyDisabledTransition(matchedUser, jellyfinUser.name)
     }),
   )
 }

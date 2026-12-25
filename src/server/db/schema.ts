@@ -163,32 +163,36 @@ export const audit_events = sqliteTable(
   ],
 )
 
-export const sessions = sqliteTable("sessions", {
-  id: text("id").primaryKey().$defaultFn(createId),
-  userId: text("user_id")
-    .notNull()
-    .references(() => users.userId, { onDelete: "cascade" }),
-  secretHash: text("secret_hash").notNull(),
-  jellyfinAccessToken: text("jellyfin_access_token").notNull(),
-  jellyfinDeviceId: text("jellyfin_device_id").notNull(),
-  displayNameSnapshot: text("display_name_snapshot").notNull(),
-  isAdminSnapshot: integer("is_admin_snapshot", { mode: "boolean" })
-    .notNull()
-    .default(false),
-  lastValidatedAt: integer("last_validated_at", { mode: "timestamp_ms" }),
-  validationBlockedUntil: integer("validation_blocked_until", {
-    mode: "timestamp_ms",
-  }),
-  lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }),
-  revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
-  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-  createdAt: integer("created_at", { mode: "timestamp_ms" })
-    .notNull()
-    .default(DEFAULT_TIMESTAMP_MS),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" })
-    .notNull()
-    .default(DEFAULT_TIMESTAMP_MS),
-})
+export const sessions = sqliteTable(
+  "sessions",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.userId, { onDelete: "cascade" }),
+    secretHash: text("secret_hash").notNull(),
+    jellyfinAccessToken: text("jellyfin_access_token").notNull(),
+    jellyfinDeviceId: text("jellyfin_device_id").notNull(),
+    displayNameSnapshot: text("display_name_snapshot").notNull(),
+    isAdminSnapshot: integer("is_admin_snapshot", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    lastValidatedAt: integer("last_validated_at", { mode: "timestamp_ms" }),
+    validationBlockedUntil: integer("validation_blocked_until", {
+      mode: "timestamp_ms",
+    }),
+    lastSeenAt: integer("last_seen_at", { mode: "timestamp_ms" }),
+    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(DEFAULT_TIMESTAMP_MS),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(DEFAULT_TIMESTAMP_MS),
+  },
+  (table) => [index("sessions_user_id_idx").on(table.userId)],
+)
 
 export const invites = sqliteTable("invites", {
   id: text("id").primaryKey().$defaultFn(createId),
@@ -216,18 +220,25 @@ export const invites = sqliteTable("invites", {
     .default(DEFAULT_TIMESTAMP_MS),
 })
 
-export const inviteUsages = sqliteTable("invite_usages", {
-  id: text("id").primaryKey().$defaultFn(createId),
-  inviteId: text("invite_id")
-    .notNull()
-    .references(() => invites.id),
-  userId: text("user_id")
-    .notNull()
-    .references(() => users.userId),
-  usedAt: integer("used_at", { mode: "timestamp_ms" })
-    .notNull()
-    .default(DEFAULT_TIMESTAMP_MS),
-})
+export const inviteUsages = sqliteTable(
+  "invite_usages",
+  {
+    id: text("id").primaryKey().$defaultFn(createId),
+    inviteId: text("invite_id")
+      .notNull()
+      .references(() => invites.id),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.userId),
+    usedAt: integer("used_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(DEFAULT_TIMESTAMP_MS),
+  },
+  (table) => [
+    index("invite_usages_invite_id_idx").on(table.inviteId),
+    index("invite_usages_user_id_idx").on(table.userId),
+  ],
+)
 
 // Written before an invite redemption creates its Jellyfin account and removed
 // once the account's local record exists. A row that outlives its redemption

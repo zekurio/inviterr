@@ -4,13 +4,13 @@ import { CalendarIcon, XIcon } from "lucide-react"
 import { forwardRef, useImperativeHandle, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
+import { LazyCalendar, preloadCalendar } from "@/components/ui/lazy-calendar"
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import { getDateFnsLocale, useLocale, useTranslations } from "@/lib/i18n"
+import { useLocale, useTranslations } from "@/lib/i18n"
 import { cn, formatDate, formatTime } from "@/lib/utils"
 
 type Meridiem = "am" | "pm"
@@ -279,6 +279,8 @@ function DateTimePicker({
             type="button"
             variant="outline"
             disabled={disabled}
+            onPointerEnter={preloadCalendar}
+            onFocus={preloadCalendar}
             className={cn(
               "flex-1 justify-start text-left font-normal",
               !value && "text-muted-foreground",
@@ -291,12 +293,11 @@ function DateTimePicker({
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[320px] p-0 sm:w-[340px]" align={align}>
-          <Calendar
+          <LazyCalendar
             mode="single"
             selected={value ?? undefined}
             onSelect={handleDateSelect}
             disabled={(date) => date < minimumDate}
-            locale={getDateFnsLocale(locale)}
           />
 
           {/* Time input row */}

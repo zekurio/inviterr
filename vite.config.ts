@@ -58,7 +58,11 @@ export default defineConfig({
         routesDirectory: "routes",
       },
     }),
-    nitro({ preset: "node-server", entry: "./src/server/entry.ts" }),
+    nitro({
+      preset: "node-server",
+      entry: "./src/server/entry.ts",
+      compressPublicAssets: { brotli: true, gzip: true },
+    }),
     viteReact(),
   ],
 })

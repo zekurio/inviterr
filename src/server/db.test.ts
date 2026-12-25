@@ -77,8 +77,11 @@ describe("database", () => {
       journalPath,
       JSON.stringify({
         ...journal,
-        entries: journal.entries.filter(
-          (entry) => entry.tag !== "0006_backfill_invite_redemptions",
+        entries: journal.entries.slice(
+          0,
+          journal.entries.findIndex(
+            (entry) => entry.tag === "0006_backfill_invite_redemptions",
+          ),
         ),
       }),
     )

@@ -20,9 +20,9 @@ import { toast } from "sonner"
 
 import { DashboardTabSearch } from "@/components/dashboard/dashboard-tab-search"
 import { DashboardTabToolbar } from "@/components/dashboard/dashboard-tab-toolbar"
-import { InviteFormDialog } from "@/components/invites/invite-form-dialog"
 import { InvitesBulkActionBar } from "@/components/invites/invites-bulk-action-bar"
 import { ConfirmAlertShell } from "@/components/shared/confirm-alert-shell"
+import { lazyDialog } from "@/components/shared/lazy-dialog"
 import { AlertDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -48,6 +48,11 @@ import type { InviteGroup } from "@/lib/invite-status"
 import { classifyInviteStatus, deriveInviteStatus } from "@/lib/invite-status"
 import { getBrowserORPCClient, runApiEffect } from "@/lib/orpc/client"
 import { cn } from "@/lib/utils"
+
+const InviteFormDialog = lazyDialog(async () => {
+  const module = await import("@/components/invites/invite-form-dialog")
+  return module.InviteFormDialog
+})
 
 interface InvitesGridProps {
   initialInvites: PagedInvitesDto

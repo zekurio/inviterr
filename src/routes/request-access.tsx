@@ -24,12 +24,12 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { createAppStore } from "@/hooks/store-utils"
 import { useScopedStore } from "@/hooks/use-scoped-store"
+import { ACCESS_REQUEST_TEXT_MAX_LENGTH } from "@/lib/access-requests"
 import { getApiErrorMessage } from "@/lib/api/error-message"
 import { useTranslations } from "@/lib/i18n"
 import { getBrowserORPCClient, runApiEffect } from "@/lib/orpc/client"
 import { enforcePageAccessFn } from "@/lib/page-access-fns"
 import {
-  ACCESS_REQUEST_TEXT_MAX_LENGTH,
   accessRequestFormSchema,
   normalizeEmail,
   type AccessRequestFormValues,

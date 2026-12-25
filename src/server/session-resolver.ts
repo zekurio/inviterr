@@ -4,7 +4,7 @@ import { and, eq, gt, isNotNull } from "drizzle-orm"
 import { isValidLocale } from "@/lib/i18n"
 import type { SessionData } from "@/lib/session"
 import { db } from "@/server/db"
-import { emailVerificationTokens, users } from "@/server/db/schema"
+import { emailVerificationTokens, users, type User } from "@/server/db/schema"
 import { getUserAvatarUrl, validateUserAccessToken } from "@/server/jellyfin"
 import { createChildLogger } from "@/server/logger"
 import { getRequestCookie } from "@/server/request-context"
@@ -15,6 +15,7 @@ import {
   isWithinUnavailableGracePeriod,
   revokeAuthSession,
   SESSION_COOKIE_NAME,
+  SESSION_TOUCH_INTERVAL_MS,
   SESSION_VALIDATION_BACKOFF_MS,
   touchAuthSession,
   updateAuthSession,
@@ -59,18 +60,15 @@ export interface SessionFromCookiesResult {
  * active session and when a service needs a fresh session snapshot after a
  * profile change.
  */
-export async function getSessionDataForUser(input: {
-  userId: string
-  name: string
-  isAdmin: boolean
-}): Promise<SessionData> {
-  let user = await db.query.users.findFirst({
-    where: eq(users.userId, input.userId),
-  })
-
-  if (!user) {
-    user = await ensureUserRecord(input.userId)
-  }
+export async function getSessionDataForUser(
+  input: {
+    userId: string
+    name: string
+    isAdmin: boolean
+  },
+  loadedUser?: User,
+): Promise<SessionData> {
+  const user = loadedUser ?? (await loadSessionUser(input.userId))
 
   const [pendingVerification] = await db
     .select({
@@ -102,26 +100,17 @@ export async function getSessionDataForUser(input: {
   }
 }
 
-async function hydrateSession(
-  record: SessionRecord,
-): Promise<ResolvedSessionData> {
-  return getSessionDataForUser({
-    userId: record.userId,
-    name: record.displayNameSnapshot,
-    isAdmin: record.isAdminSnapshot,
+async function loadSessionUser(userId: string): Promise<User> {
+  const user = await db.query.users.findFirst({
+    where: eq(users.userId, userId),
   })
+  return user ?? ensureUserRecord(userId)
 }
 
 async function rejectExpiredUserSession(
   record: SessionRecord,
+  user: User,
 ): Promise<boolean> {
-  let user = await db.query.users.findFirst({
-    where: eq(users.userId, record.userId),
-  })
-  if (!user) {
-    user = await ensureUserRecord(record.userId)
-  }
-
   if (!isUserExpired(user, record.isAdminSnapshot)) {
     return false
   }
@@ -275,7 +264,8 @@ export async function resolveSession(
     }
   }
 
-  if (await rejectExpiredUserSession(record)) {
+  const user = await loadSessionUser(record.userId)
+  if (await rejectExpiredUserSession(record, user)) {
     return {
       status: "reauth-required",
       session: null,
@@ -283,7 +273,11 @@ export async function resolveSession(
     }
   }
 
-  if (options.touch !== false) {
+  const lastSeenAt = record.lastSeenAt ?? 0
+  if (
+    options.touch !== false &&
+    Date.now() - lastSeenAt >= SESSION_TOUCH_INTERVAL_MS
+  ) {
     await touchAuthSession(record.id)
     record = {
       ...record,
@@ -293,7 +287,14 @@ export async function resolveSession(
 
   return {
     status,
-    session: await hydrateSession(record),
+    session: await getSessionDataForUser(
+      {
+        userId: record.userId,
+        name: record.displayNameSnapshot,
+        isAdmin: record.isAdminSnapshot,
+      },
+      user,
+    ),
     sessionRecord: record,
   }
 }

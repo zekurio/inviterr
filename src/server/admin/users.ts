@@ -319,14 +319,12 @@ async function listAllUsersWithProfiles(): Promise<
     mapLiveUserItem(jellyfinUser, matchedUsersById, profilesById),
   )
 
-  const orphanedUserItems = syncResult.orphanedUsers
-    .map((dbUser) => mapOrphanedUserItem(dbUser, profilesById))
-    .toSorted((a, b) =>
-      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-    )
+  const orphanedUserItems = syncResult.orphanedUsers.map((dbUser) =>
+    mapOrphanedUserItem(dbUser, profilesById),
+  )
 
   const userItems = [...liveUserItems, ...orphanedUserItems].toSorted((a, b) =>
-    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+    compareNullableString(a.name, b.name),
   )
 
   return success({
@@ -378,8 +376,10 @@ function compareUserItems(
   return compareNullableString(a.name, b.name)
 }
 
+const baseCollator = new Intl.Collator(undefined, { sensitivity: "base" })
+
 function compareNullableString(a: string | null, b: string | null): number {
-  return (a ?? "").localeCompare(b ?? "", undefined, { sensitivity: "base" })
+  return baseCollator.compare(a ?? "", b ?? "")
 }
 
 async function loadManagedUserSharedState(): Promise<{

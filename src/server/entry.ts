@@ -6,6 +6,7 @@
 import { useNitroApp } from "nitro/app"
 import { serve } from "srvx/node"
 
+import { compressResponse } from "@/server/compression"
 import { createChildLogger } from "@/server/logger"
 import { createShutdown } from "@/server/shutdown"
 
@@ -23,7 +24,8 @@ const server = serve({
   port: Number.isNaN(parsedPort) ? 3000 : parsedPort,
   hostname: process.env.NITRO_HOST || process.env.HOST,
   tls: cert && key ? { cert, key } : undefined,
-  fetch: nitroApp.fetch,
+  fetch: async (request) =>
+    compressResponse(request, await nitroApp.fetch(request)),
   gracefulShutdown: false,
 })
 

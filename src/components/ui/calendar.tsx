@@ -14,6 +14,8 @@ import {
 } from "react-day-picker"
 
 import { Button, buttonVariants } from "@/components/ui/button"
+import { useLocale } from "@/lib/i18n"
+import { getDateFnsLocale } from "@/lib/i18n/date-fns"
 import { cn } from "@/lib/utils"
 
 type CalendarRootProps = Parameters<CustomComponents["Root"]>[0]
@@ -85,7 +87,9 @@ function Calendar({
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
 }) {
-  const localeCode = props.locale?.code
+  const appLocale = useLocale()
+  const locale = props.locale ?? getDateFnsLocale(appLocale)
+  const localeCode = locale.code
   const defaultClassNames = getDefaultClassNames()
 
   const dayButtonComponent =
@@ -204,6 +208,7 @@ function Calendar({
         ...components,
       }}
       {...props}
+      locale={locale}
     />
   )
 }

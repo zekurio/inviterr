@@ -6,7 +6,7 @@ import {
   timingSafeEqual,
 } from "node:crypto"
 
-import { and, eq, isNull } from "drizzle-orm"
+import { and, eq, inArray, isNull } from "drizzle-orm"
 
 import { env } from "@/env"
 import { configManager } from "@/lib/server/config.server"
@@ -23,6 +23,9 @@ export const SESSION_VALIDATION_TTL_MS = 5 * 60 * 1000
 export const ADMIN_VALIDATION_TTL_MS = 60 * 1000
 export const SESSION_UNAVAILABLE_GRACE_MS = 15 * 60 * 1000
 export const SESSION_VALIDATION_BACKOFF_MS = 60 * 1000
+// Every write syncs to disk and blocks the event loop meanwhile, so activity is
+// recorded at this resolution instead of on each request.
+export const SESSION_TOUCH_INTERVAL_MS = 60 * 1000
 
 export const sessionCookieConfig = {
   httpOnly: true,
@@ -427,12 +430,14 @@ export async function revokeAuthSessionByCookie(
   await revokeAuthSession(record.id)
 }
 
-export async function revokeAllUserSessions(userId: string): Promise<void> {
+export async function revokeAllUserSessions(
+  ...userIds: string[]
+): Promise<void> {
   await ensureMigrated()
   await db
     .update(sessions)
     .set({ revokedAt: new Date(), updatedAt: new Date() })
-    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)))
+    .where(and(inArray(sessions.userId, userIds), isNull(sessions.revokedAt)))
 }
 
 export async function validateSession(

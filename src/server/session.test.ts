@@ -259,6 +259,29 @@ describe("session resolution", () => {
     expect(result.session).toBeNull()
   })
 
+  it("records activity at most once per touch interval", async () => {
+    const { session, resolver, database, schema } = await loadModules()
+    await insertUser(database, schema)
+    const created = await createSession(session)
+
+    const resolveWithLastSeen = async (lastSeenAt: number) => {
+      await session.updateAuthSession(created.sessionId, { lastSeenAt })
+      await resolver.resolveSession(created.cookieValue, {
+        validationMode: "never",
+      })
+      const record = await session.getSessionRecordFromCookie(
+        created.cookieValue,
+      )
+      return record?.lastSeenAt
+    }
+
+    const recent = Date.now() - 1_000
+    expect(await resolveWithLastSeen(recent)).toBe(recent)
+
+    const stale = Date.now() - session.SESSION_TOUCH_INTERVAL_MS
+    expect(await resolveWithLastSeen(stale)).toBeGreaterThan(recent)
+  })
+
   it("revokes and rejects a session whose user has expired", async () => {
     const { session, resolver, database, schema } = await loadModules()
     // Non-admin user whose access expired in the past.

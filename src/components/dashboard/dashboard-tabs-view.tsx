@@ -1,6 +1,6 @@
 "use client"
 
-import { useNavigate } from "@tanstack/react-router"
+import { useNavigate, useRouter } from "@tanstack/react-router"
 import {
   ScrollText,
   Settings2,
@@ -9,30 +9,14 @@ import {
   User,
   type LucideIcon,
 } from "lucide-react"
-import { useState } from "react"
+import type { ReactNode } from "react"
 import { toast } from "sonner"
 
-import { AccessRequestsCard } from "@/components/access-requests/access-requests-card"
-import { AuditLogTable } from "@/components/audit/audit-log-table"
-import { InvitesGrid } from "@/components/invites/invites-grid"
-import { ProfilesGrid } from "@/components/profiles/profiles-grid"
-import { DashboardSettingsTabs } from "@/components/settings/dashboard-settings-tabs"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { UsersTable } from "@/components/users/users-table"
-import type { UsersPayload } from "@/components/users/users-table"
 import {
   DashboardSettingsDirtyProvider,
   useDashboardSettingsActiveTabDirty,
 } from "@/hooks/use-dashboard-settings-dirty"
-import type {
-  AuditEventFiltersDto,
-  MediaLibraryDto,
-  PagedAuditEventsDto,
-  PendingAccessRequestsDto,
-  PagedInvitesDto,
-  ProfileDto,
-} from "@/lib/api/contracts/admin"
-import type { DashboardSettingsBootstrap } from "@/lib/bootstrap-data"
 import {
   getDashboardTabPath,
   isDashboardTab,
@@ -74,52 +58,21 @@ interface DashboardTabsViewProps {
   activeTab: DashboardTab
   activeSettingsTab: DashboardSettingsTab
   pendingAccessRequestCount: number
-  settingsData: DashboardSettingsBootstrap
-  invitesData: {
-    invites: PagedInvitesDto
-    profiles: ProfileDto[]
-    query: string
-    error: string | null
-  }
-  profilesData: {
-    profiles: ProfileDto[]
-    libraries: MediaLibraryDto[]
-    isSeerrConfigured: boolean
-    error: string | null
-  }
-  usersData: {
-    data: UsersPayload
-    query: string
-    error: string | null
-  }
-  accessRequestsData: {
-    data: PendingAccessRequestsDto
-    error: string | null
-  }
-  auditData: {
-    page: PagedAuditEventsDto
-    filters: AuditEventFiltersDto
-    error: string | null
-  }
+  children: ReactNode
 }
 
 function DashboardTabsViewInner({
   activeTab,
   activeSettingsTab,
   pendingAccessRequestCount,
-  settingsData,
-  invitesData,
-  profilesData,
-  usersData,
-  accessRequestsData,
-  auditData,
+  children,
 }: DashboardTabsViewProps) {
   const navigate = useNavigate()
+  const router = useRouter()
   const t = useTranslations()
-  // Each tab is its own route, so this resets from fresh loader data on every
-  // tab switch; the Users tab card keeps it current after decisions.
-  const [pendingCount, setPendingCount] = useState(pendingAccessRequestCount)
-  const pendingLabel = t("accessRequests.pendingCount", { count: pendingCount })
+  const pendingLabel = t("accessRequests.pendingCount", {
+    count: pendingAccessRequestCount,
+  })
   const activeSettingsTabDirty =
     useDashboardSettingsActiveTabDirty(activeSettingsTab)
 
@@ -145,6 +98,15 @@ function DashboardTabsViewInner({
     })
   }
 
+  // Tabs are not links, so the router cannot preload them on intent by itself.
+  function preloadTab(value: DashboardTab): void {
+    const route =
+      value === "settings"
+        ? router.routesByPath["/dashboard/settings/$settingsTab"]
+        : router.routesByPath[`/dashboard/${value}`]
+    void router.loadRouteChunk(route)
+  }
+
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
       <TabsList className="hidden md:inline-flex">
@@ -152,17 +114,19 @@ function DashboardTabsViewInner({
           <TabsTrigger
             key={value}
             value={value}
+            onPointerEnter={() => preloadTab(value)}
+            onFocus={() => preloadTab(value)}
             id={getTabTriggerId(DASHBOARD_TABS_BASE_ID, value)}
             aria-controls={getTabContentId(DASHBOARD_TABS_BASE_ID, value)}
           >
             {t(labelKey)}
-            {value === "users" && pendingCount > 0 && (
+            {value === "users" && pendingAccessRequestCount > 0 && (
               <>
                 <span
                   aria-hidden
                   className="bg-primary text-primary-foreground ml-1.5 min-w-5 rounded-full px-1.5 text-xs leading-5 tabular-nums"
                 >
-                  {pendingCount}
+                  {pendingAccessRequestCount}
                 </span>
                 <span className="sr-only">{pendingLabel}</span>
               </>
@@ -171,99 +135,40 @@ function DashboardTabsViewInner({
         ))}
       </TabsList>
 
-      <TabsContent
-        value="invites"
-        id={getTabContentId(DASHBOARD_TABS_BASE_ID, "invites")}
-        aria-labelledby={getTabTriggerId(DASHBOARD_TABS_BASE_ID, "invites")}
-        className="md:mt-4"
-      >
-        <InvitesGrid
-          initialInvites={invitesData.invites}
-          initialQuery={invitesData.query}
-          availableProfiles={invitesData.profiles}
-          initialError={invitesData.error}
-        />
-      </TabsContent>
-
-      <TabsContent
-        value="users"
-        id={getTabContentId(DASHBOARD_TABS_BASE_ID, "users")}
-        aria-labelledby={getTabTriggerId(DASHBOARD_TABS_BASE_ID, "users")}
-        className="md:mt-4"
-      >
-        <div className="space-y-4">
-          <AccessRequestsCard
-            initialData={accessRequestsData.data}
-            initialError={accessRequestsData.error}
-            onCountChange={setPendingCount}
-          />
-          <UsersTable
-            initialData={usersData.data}
-            initialQuery={usersData.query}
-            initialError={usersData.error}
-          />
-        </div>
-      </TabsContent>
-
-      <TabsContent
-        value="profiles"
-        id={getTabContentId(DASHBOARD_TABS_BASE_ID, "profiles")}
-        aria-labelledby={getTabTriggerId(DASHBOARD_TABS_BASE_ID, "profiles")}
-        className="md:mt-4"
-      >
-        <ProfilesGrid
-          initialProfiles={profilesData.profiles}
-          initialLibraries={profilesData.libraries}
-          isSeerrConfigured={profilesData.isSeerrConfigured}
-          initialError={profilesData.error}
-        />
-      </TabsContent>
-
-      <TabsContent
-        value="audit"
-        id={getTabContentId(DASHBOARD_TABS_BASE_ID, "audit")}
-        aria-labelledby={getTabTriggerId(DASHBOARD_TABS_BASE_ID, "audit")}
-        className="md:mt-4"
-      >
-        <AuditLogTable
-          initialPage={auditData.page}
-          initialFilters={auditData.filters}
-          initialError={auditData.error}
-        />
-      </TabsContent>
-
-      <TabsContent
-        value="settings"
-        id={getTabContentId(DASHBOARD_TABS_BASE_ID, "settings")}
-        aria-labelledby={getTabTriggerId(DASHBOARD_TABS_BASE_ID, "settings")}
-        className="md:mt-4"
-      >
-        <DashboardSettingsTabs
-          activeTab={activeSettingsTab}
-          initialData={settingsData}
-        />
-      </TabsContent>
+      {DASHBOARD_TAB_NAV_ITEMS.map(({ value }) => (
+        <TabsContent
+          key={value}
+          value={value}
+          id={getTabContentId(DASHBOARD_TABS_BASE_ID, value)}
+          aria-labelledby={getTabTriggerId(DASHBOARD_TABS_BASE_ID, value)}
+          className="md:mt-4"
+        >
+          {children}
+        </TabsContent>
+      ))}
 
       <TabsList className="bg-background/95 supports-[backdrop-filter]:bg-background/80 fixed inset-x-0 bottom-0 z-40 h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch justify-between gap-0 border-t border-b-0 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {DASHBOARD_TAB_NAV_ITEMS.map(({ value, labelKey, Icon }) => (
           <TabsTrigger
             key={value}
             value={value}
+            onPointerEnter={() => preloadTab(value)}
+            onFocus={() => preloadTab(value)}
             className={MOBILE_TAB_CLASS_NAME}
             aria-label={
-              value === "users" && pendingCount > 0
+              value === "users" && pendingAccessRequestCount > 0
                 ? `${t(labelKey)}, ${pendingLabel}`
                 : t(labelKey)
             }
           >
             <span className="relative">
               <Icon className="h-4 w-4" />
-              {value === "users" && pendingCount > 0 && (
+              {value === "users" && pendingAccessRequestCount > 0 && (
                 <span
                   aria-hidden
                   className="bg-primary text-primary-foreground absolute -top-1.5 left-2.5 min-w-4 rounded-full px-1 text-[9px] leading-4 tabular-nums"
                 >
-                  {pendingCount}
+                  {pendingAccessRequestCount}
                 </span>
               )}
             </span>

@@ -30,8 +30,5 @@ export { LocaleProvider, useLocale, useTranslations, useI18n } from "./provider"
 // Locale resolution
 export { resolveLocale } from "./resolve"
 
-// Date-fns locales
-export { getDateFnsLocale } from "./date-fns"
-
 // Error code to locale key resolution
 export { resolveErrorKey } from "./error-messages"

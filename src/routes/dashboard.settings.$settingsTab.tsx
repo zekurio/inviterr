@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { DashboardPageShell } from "@/components/dashboard/dashboard-page-shell"
+import { DashboardSettingsTabs } from "@/components/settings/dashboard-settings-tabs"
 import { getDashboardPageDataFn } from "@/lib/dashboard-page-fns"
 import { isDashboardSettingsTab } from "@/lib/dashboard-tabs"
 
@@ -24,5 +25,14 @@ export const Route = createFileRoute("/dashboard/settings/$settingsTab")({
 })
 
 function DashboardSettingsTabPage() {
-  return <DashboardPageShell {...Route.useLoaderData()} />
+  const data = Route.useLoaderData()
+
+  return (
+    <DashboardPageShell {...data}>
+      <DashboardSettingsTabs
+        activeTab={data.activeSettingsTab}
+        initialData={data.settingsData}
+      />
+    </DashboardPageShell>
+  )
 }

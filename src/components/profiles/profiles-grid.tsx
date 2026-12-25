@@ -7,9 +7,9 @@ import { toast } from "sonner"
 
 import { DashboardTabSearch } from "@/components/dashboard/dashboard-tab-search"
 import { DashboardTabToolbar } from "@/components/dashboard/dashboard-tab-toolbar"
-import { ProfileFormDialog } from "@/components/profiles/profile-form-dialog"
 import { BulkActionBar } from "@/components/shared/bulk-action-bar"
 import { ConfirmAlertShell } from "@/components/shared/confirm-alert-shell"
+import { lazyDialog } from "@/components/shared/lazy-dialog"
 import { AlertDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,6 +25,11 @@ import { notifyProfilesChanged } from "@/lib/dashboard-events"
 import { useTranslations } from "@/lib/i18n"
 import { getBrowserORPCClient, runApiEffect } from "@/lib/orpc/client"
 import { cn } from "@/lib/utils"
+
+const ProfileFormDialog = lazyDialog(async () => {
+  const module = await import("@/components/profiles/profile-form-dialog")
+  return module.ProfileFormDialog
+})
 
 interface ProfilesGridProps {
   initialProfiles: ProfileDto[]

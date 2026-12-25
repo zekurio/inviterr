@@ -1,5 +1,3 @@
-import { cache } from "react"
-
 import type {
   AppBootstrapData,
   DashboardSettingsBootstrap,
@@ -11,12 +9,28 @@ import { projectAppSettingsDto } from "@/server/admin/app"
 import { projectEmailConfigDto } from "@/server/admin/email"
 import { isEmailConfigured } from "@/server/email"
 import { ensureApplicationReady } from "@/server/readiness"
+import { getCurrentRequest } from "@/server/request-context"
 import { resolveSessionFromCookies } from "@/server/session-resolver"
 import { runStartupTasks } from "@/server/startup"
 
 runStartupTasks()
 
-export const getAppBootstrap = cache(async (): Promise<AppBootstrapData> => {
+// A page runs the root, layout, and page loaders in parallel, and each needs the
+// bootstrap. Sharing it per request resolves the session once instead of three
+// times. React's cache() only deduplicates inside server components.
+const bootstrapByRequest = new WeakMap<Request, Promise<AppBootstrapData>>()
+
+export function getAppBootstrap(): Promise<AppBootstrapData> {
+  const request = getCurrentRequest()
+  const shared = bootstrapByRequest.get(request)
+  if (shared) return shared
+
+  const bootstrap = loadAppBootstrap()
+  bootstrapByRequest.set(request, bootstrap)
+  return bootstrap
+}
+
+async function loadAppBootstrap(): Promise<AppBootstrapData> {
   await ensureApplicationReady()
   const resolvedSession = await resolveSessionFromCookies({
     validationMode: "if-stale",
@@ -35,31 +49,29 @@ export const getAppBootstrap = cache(async (): Promise<AppBootstrapData> => {
     session,
     shouldClearAuthCookies: resolvedSession?.shouldClearCookie ?? false,
   }
-})
+}
 
-export const getDashboardSettingsBootstrap = cache(
-  async (): Promise<DashboardSettingsBootstrap | null> => {
-    if (!configManager.isConfigured()) {
-      return null
-    }
+export async function getDashboardSettingsBootstrap(): Promise<DashboardSettingsBootstrap | null> {
+  if (!configManager.isConfigured()) {
+    return null
+  }
 
-    return {
-      app: projectAppSettingsDto(),
-      email: projectEmailConfigDto(),
-      jellyfin: {
-        internalUrl: configManager.jellyfin.internalUrl,
-        externalUrl: configManager.jellyfin.externalUrl,
-        apiKeySet: Boolean(configManager.jellyfin.apiKey),
-        configPath: configManager.jellyfin.configPath,
-        displayName: configManager.jellyfin.displayName,
-      },
-      seerr: {
-        internalUrl: configManager.seerr?.internalUrl,
-        externalUrl: configManager.seerr?.externalUrl,
-        apiKeySet: Boolean(configManager.seerr?.apiKey),
-      },
-      memberOnboarding: configManager.memberOnboarding,
-      accessRequests: await projectAccessRequestsSettingsDto(),
-    }
-  },
-)
+  return {
+    app: projectAppSettingsDto(),
+    email: projectEmailConfigDto(),
+    jellyfin: {
+      internalUrl: configManager.jellyfin.internalUrl,
+      externalUrl: configManager.jellyfin.externalUrl,
+      apiKeySet: Boolean(configManager.jellyfin.apiKey),
+      configPath: configManager.jellyfin.configPath,
+      displayName: configManager.jellyfin.displayName,
+    },
+    seerr: {
+      internalUrl: configManager.seerr?.internalUrl,
+      externalUrl: configManager.seerr?.externalUrl,
+      apiKeySet: Boolean(configManager.seerr?.apiKey),
+    },
+    memberOnboarding: configManager.memberOnboarding,
+    accessRequests: await projectAccessRequestsSettingsDto(),
+  }
+}
