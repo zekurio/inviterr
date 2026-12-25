@@ -41,7 +41,7 @@
           dbPath ? "./data/inviterr.db",
           configPath ? "./data/config.json",
           logLevel ? "info",
-          pnpmDepsHash ? "sha256-diI4vVGqzYCLoMD5AMhUE58FgXuUeYUZ72Y1PcToVqA=",
+          pnpmDepsHash ? "sha256-LFoqSRATMZhJKwldBvBYSgto+K6pAtWVkTi5KAnWae0=",
         }:
         let
           packageJson = lib.importJSON ./package.json;
